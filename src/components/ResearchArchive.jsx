@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   ExternalLink,
+  Image as ImageIcon,
   Plus,
   Search,
   Sparkles,
@@ -24,6 +25,7 @@ export default function ResearchArchive({
   onAddItem,
   onDeleteItem,
   onAnalyzeItem,
+  onOpenImageStudio,
   analyzingId,
   isAdmin,
 }) {
@@ -342,6 +344,16 @@ export default function ResearchArchive({
                     {item.summary}
                   </p>
 
+                  {item.generatedImageUrl && (
+                    <div className="mt-3 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                      <img
+                        src={item.generatedImageUrl}
+                        alt={item.title}
+                        className="h-44 w-full object-cover"
+                      />
+                    </div>
+                  )}
+
                   {item.aiAnalysis && (
                     <div className="mt-4 space-y-2 rounded-xl border border-violet-100 bg-violet-50/70 p-3.5 text-xs">
                       <div className="flex items-center justify-between font-bold text-violet-800">
@@ -378,7 +390,15 @@ export default function ResearchArchive({
                   <span className="text-xs font-medium text-slate-400">
                     {item.year} · {item.source}
                   </span>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onOpenImageStudio({ ...item, _kind: 'research' })}
+                      className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
+                    >
+                      <ImageIcon className="h-3.5 w-3.5" />
+                      <span>이미지 생성</span>
+                    </button>
                     <button
                       type="button"
                       disabled={isAnalyzing}

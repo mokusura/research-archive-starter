@@ -66,19 +66,29 @@ export default function SettingsModal({
           </div>
 
           <div>
-            <label className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-slate-700">
-              <KeyRound className="h-3.5 w-3.5 text-violet-600" />
-              Gemini API 키 (선택 사항)
-            </label>
+            <div className="mb-1.5 flex items-center justify-between">
+              <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                <KeyRound className="h-3.5 w-3.5 text-violet-600" />
+                Gemini API 키 (텍스트 분석 · gemini-3.1-flash-image 이미지 생성 공용)
+              </label>
+              <a
+                href="https://aistudio.google.com/apikey"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs font-semibold text-indigo-600 hover:underline"
+              >
+                키 발급받기 ↗
+              </a>
+            </div>
             <input
               type="password"
               value={keyInput}
               onChange={(e) => setKeyInput(e.target.value)}
-              placeholder="AIza... (비워두면 내장 스마트 분석 엔진 사용)"
+              placeholder="AIza... (입력 시 Gemini 분석 및 이미지 생성 활성화)"
               className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
             />
             <p className="mt-1.5 text-xs text-slate-500">
-              입력한 키는 서버나 GitHub에 올라가지 않고 현재 브라우저에만 저장됩니다.
+              입력한 API 키는 서버나 GitHub에 올라가지 않고 현재 브라우저(`localStorage`)에만 안전하게 저장됩니다.
             </p>
           </div>
 

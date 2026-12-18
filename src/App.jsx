@@ -5,6 +5,7 @@ import ResearchArchive from './components/ResearchArchive.jsx';
 import MeetingHub from './components/MeetingHub.jsx';
 import IdeaStudio from './components/IdeaStudio.jsx';
 import SettingsModal from './components/SettingsModal.jsx';
+import ImageStudioModal from './components/ImageStudioModal.jsx';
 import {
   INITIAL_IDEAS,
   INITIAL_MEETINGS,
@@ -59,6 +60,7 @@ export default function App() {
 
   const [analyzingId, setAnalyzingId] = useState(null);
   const [generatingIdeaId, setGeneratingIdeaId] = useState(null);
+  const [imageTarget, setImageTarget] = useState(null);
 
   const isAdmin = isFirebaseConfigured
     ? userEmail.toLowerCase() === ADMIN_EMAIL.toLowerCase()
@@ -262,6 +264,22 @@ export default function App() {
     await deleteDocFromFirestore('proposal_memos', id);
   }
 
+  function handleAttachImage(target, dataUrl) {
+    if (target._kind === 'research') {
+      setResearchItems((prev) =>
+        prev.map((item) =>
+          item.id === target.id ? { ...item, generatedImageUrl: dataUrl } : item
+        )
+      );
+    } else if (target._kind === 'idea') {
+      setIdeas((prev) =>
+        prev.map((idea) =>
+          idea.id === target.id ? { ...idea, generatedImageUrl: dataUrl } : idea
+        )
+      );
+    }
+  }
+
   async function handleSeedFirestore() {
     await Promise.all([
       ...INITIAL_RESEARCH_ITEMS.map((item) => upsertDocToFirestore('research_items', item)),
@@ -296,6 +314,7 @@ export default function App() {
             onAddItem={handleAddResearch}
             onDeleteItem={handleDeleteResearch}
             onAnalyzeItem={handleAnalyzeResearch}
+            onOpenImageStudio={setImageTarget}
             analyzingId={analyzingId}
             isAdmin={isAdmin}
           />
@@ -324,6 +343,7 @@ export default function App() {
             onGenerateMemoFromIdea={handleGenerateMemoFromIdea}
             onAddMemo={handleAddMemo}
             onDeleteMemo={handleDeleteMemo}
+            onOpenImageStudio={setImageTarget}
             generatingIdeaId={generatingIdeaId}
             isAdmin={isAdmin}
           />
@@ -338,6 +358,14 @@ export default function App() {
         isFirebaseConfigured={isFirebaseConfigured}
         isAdmin={isAdmin}
         onSeedFirestore={handleSeedFirestore}
+      />
+
+      <ImageStudioModal
+        target={imageTarget}
+        apiKey={geminiKey}
+        onClose={() => setImageTarget(null)}
+        onOpenSettings={() => setSettingsOpen(true)}
+        onAttachImage={handleAttachImage}
       />
 
       <footer className="border-t border-slate-200 bg-white py-6 text-center text-xs text-slate-400">

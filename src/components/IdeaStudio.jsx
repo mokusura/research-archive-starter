@@ -3,6 +3,7 @@ import {
   Check,
   Edit3,
   FileText,
+  Image as ImageIcon,
   Plus,
   Sparkles,
   Trash2,
@@ -32,6 +33,7 @@ export default function IdeaStudio({
   onGenerateMemoFromIdea,
   onAddMemo,
   onDeleteMemo,
+  onOpenImageStudio,
   generatingIdeaId,
   isAdmin,
 }) {
@@ -311,18 +313,37 @@ export default function IdeaStudio({
                   <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-600">
                     {idea.body}
                   </p>
+                  {idea.generatedImageUrl && (
+                    <div className="mt-3 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                      <img
+                        src={idea.generatedImageUrl}
+                        alt={idea.title}
+                        className="h-36 w-full object-cover"
+                      />
+                    </div>
+                  )}
                 </div>
 
                 <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-                  <button
-                    type="button"
-                    disabled={isGenerating}
-                    onClick={() => onGenerateMemoFromIdea(idea)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-100 disabled:opacity-50"
-                  >
-                    <Sparkles className="h-3.5 w-3.5 text-amber-600" />
-                    <span>{isGenerating ? '제안 생성 중...' : '후속연구 메모 생성'}</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={isGenerating}
+                      onClick={() => onGenerateMemoFromIdea(idea)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-100 disabled:opacity-50"
+                    >
+                      <Sparkles className="h-3.5 w-3.5 text-amber-600" />
+                      <span>{isGenerating ? '제안 생성 중...' : '후속연구 메모'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenImageStudio({ ...idea, _kind: 'idea' })}
+                      className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
+                    >
+                      <ImageIcon className="h-3.5 w-3.5" />
+                      <span>이미지</span>
+                    </button>
+                  </div>
 
                   {isAdmin && (
                     <div className="flex items-center gap-1">
