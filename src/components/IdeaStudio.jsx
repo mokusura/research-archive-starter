@@ -1,5 +1,14 @@
 import { useMemo, useState } from 'react';
-import { Check, Edit3, Plus, Trash2, X } from 'lucide-react';
+import {
+  Check,
+  Edit3,
+  FileText,
+  Plus,
+  Sparkles,
+  Trash2,
+  User,
+  X,
+} from 'lucide-react';
 import { IDEA_STATUSES } from '../data/sampleData.js';
 
 const STATUS_STYLE = {
@@ -9,11 +18,23 @@ const STATUS_STYLE = {
 };
 
 /**
- * 콘텐츠 초고 및 아이디어 관리 화면
- * - 새 아이디어 작성, 기존 초고 수정, 삭제
- * - 진행 상태(초고 / 검토중 / 발행준비) 필터링
+ * 연구실 콘텐츠 아이디어 & 후속연구 제안 메모 스튜디오
+ * - 아이디어 작성·수정·삭제 (관리자 권한 시)
+ * - 아이디어에서 '후속연구 제안 메모' 자동 생성 및 별도 보드 관리
  */
-export default function IdeaStudio({ ideas, onAddIdea, onUpdateIdea, onDeleteIdea }) {
+export default function IdeaStudio({
+  ideas,
+  memos,
+  researchers,
+  onAddIdea,
+  onUpdateIdea,
+  onDeleteIdea,
+  onGenerateMemoFromIdea,
+  onAddMemo,
+  onDeleteMemo,
+  generatingIdeaId,
+  isAdmin,
+}) {
   const [statusFilter, setStatusFilter] = useState('전체');
   const [isCreating, setIsCreating] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -21,6 +42,17 @@ export default function IdeaStudio({ ideas, onAddIdea, onUpdateIdea, onDeleteIde
     title: '',
     body: '',
     status: '초고',
+    researcher: researchers[0] || '김민수',
+  });
+
+  const [showMemoForm, setShowMemoForm] = useState(false);
+  const [memoForm, setMemoForm] = useState({
+    title: '',
+    researcher: researchers[0] || '김민수',
+    researchQuestion: '',
+    methodology: '',
+    expectedOutcome: '',
+    memoBody: '',
   });
 
   const filteredIdeas = useMemo(() => {
@@ -30,7 +62,12 @@ export default function IdeaStudio({ ideas, onAddIdea, onUpdateIdea, onDeleteIde
 
   function openCreateForm() {
     setEditingId(null);
-    setDraftForm({ title: '', body: '', status: '초고' });
+    setDraftForm({
+      title: '',
+      body: '',
+      status: '초고',
+      researcher: researchers[0] || '김민수',
+    });
     setIsCreating(true);
   }
 
@@ -41,10 +78,11 @@ export default function IdeaStudio({ ideas, onAddIdea, onUpdateIdea, onDeleteIde
       title: idea.title,
       body: idea.body,
       status: idea.status,
+      researcher: idea.researcher || researchers[0] || '김민수',
     });
   }
 
-  function handleSave(e) {
+  function handleSaveIdea(e) {
     e.preventDefault();
     if (!draftForm.title.trim() || !draftForm.body.trim()) return;
 
@@ -52,6 +90,7 @@ export default function IdeaStudio({ ideas, onAddIdea, onUpdateIdea, onDeleteIde
       title: draftForm.title.trim(),
       body: draftForm.body.trim(),
       status: draftForm.status,
+      researcher: draftForm.researcher,
     };
 
     if (editingId) {
@@ -61,205 +100,410 @@ export default function IdeaStudio({ ideas, onAddIdea, onUpdateIdea, onDeleteIde
       onAddIdea(payload);
       setIsCreating(false);
     }
-    setDraftForm({ title: '', body: '', status: '초고' });
+    setDraftForm({
+      title: '',
+      body: '',
+      status: '초고',
+      researcher: researchers[0] || '김민수',
+    });
   }
 
-  function handleCancel() {
-    setIsCreating(false);
-    setEditingId(null);
-    setDraftForm({ title: '', body: '', status: '초고' });
+  function handleSaveManualMemo(e) {
+    e.preventDefault();
+    if (!memoForm.title.trim() || !memoForm.memoBody.trim()) return;
+    onAddMemo({
+      sourceIdeaId: null,
+      sourceIdeaTitle: '직접 작성한 제안 메모',
+      ...memoForm,
+    });
+    setMemoForm({
+      title: '',
+      researcher: researchers[0] || '김민수',
+      researchQuestion: '',
+      methodology: '',
+      expectedOutcome: '',
+      memoBody: '',
+    });
+    setShowMemoForm(false);
   }
 
   return (
-    <section className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900">콘텐츠 아이디어 &amp; 초고</h2>
-          <p className="mt-1 text-sm text-slate-500">
-            연구 자료를 바탕으로 카드뉴스, 블로그, 발표 콘텐츠 초고를 작성하고 관리하세요.
-          </p>
+    <div className="space-y-12">
+      {/* 1. 연구실 아이디어 보드 */}
+      <section className="space-y-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-xl font-bold text-slate-900">연구실 아이디어 &amp; 콘텐츠 초고</h2>
+            <p className="mt-1 text-sm text-slate-500">
+              아이디어에서 버튼 한 번으로 후속 연구 제안 메모를 생성할 수 있습니다.
+            </p>
+          </div>
+
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={openCreateForm}
+              className="inline-flex items-center gap-1.5 self-start rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
+            >
+              <Plus className="h-4 w-4" />
+              <span>새 아이디어 작성</span>
+            </button>
+          )}
         </div>
 
-        <button
-          type="button"
-          onClick={openCreateForm}
-          className="inline-flex items-center gap-1.5 self-start rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
-        >
-          <Plus className="h-4 w-4" />
-          <span>새 아이디어 작성</span>
-        </button>
-      </div>
-
-      {/* 작성 / 수정 폼 */}
-      {(isCreating || editingId) && (
-        <form
-          onSubmit={handleSave}
-          className="space-y-4 rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm"
-        >
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-slate-800">
-              {editingId ? '아이디어 초고 수정' : '새 콘텐츠 아이디어 작성'}
-            </h3>
-            <button
-              type="button"
-              onClick={handleCancel}
-              className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
-          <div className="space-y-3">
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">
-                아이디어 제목
-              </label>
-              <input
-                type="text"
-                required
-                value={draftForm.title}
-                onChange={(e) => setDraftForm({ ...draftForm, title: e.target.value })}
-                placeholder="예: ESG 공시 의무화에 따른 중소기업 대응 가이드"
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-              />
+        {isAdmin && (isCreating || editingId) && (
+          <form
+            onSubmit={handleSaveIdea}
+            className="space-y-4 rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-800">
+                {editingId ? '아이디어 초고 수정' : '새 연구실 아이디어 작성'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsCreating(false);
+                  setEditingId(null);
+                }}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">
-                초고 내용
-              </label>
-              <textarea
-                rows={4}
-                required
-                value={draftForm.body}
-                onChange={(e) => setDraftForm({ ...draftForm, body: e.target.value })}
-                placeholder="핵심 메시지, 참고할 논문 포인트, 예상 독자 등을 자유롭게 적어주세요."
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">
-                진행 상태
-              </label>
-              <div className="flex flex-wrap gap-2">
-                {IDEA_STATUSES.map((status) => (
-                  <button
-                    key={status}
-                    type="button"
-                    onClick={() => setDraftForm({ ...draftForm, status })}
-                    className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
-                      draftForm.status === status
-                        ? 'border-indigo-600 bg-indigo-600 text-white'
-                        : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    {status}
-                  </button>
-                ))}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-600">
+                  제안 연구자
+                </label>
+                <select
+                  value={draftForm.researcher}
+                  onChange={(e) => setDraftForm({ ...draftForm, researcher: e.target.value })}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm outline-none focus:border-indigo-500"
+                >
+                  {researchers.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-600">
+                  진행 상태
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {IDEA_STATUSES.map((status) => (
+                    <button
+                      key={status}
+                      type="button"
+                      onClick={() => setDraftForm({ ...draftForm, status })}
+                      className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                        draftForm.status === status
+                          ? 'border-indigo-600 bg-indigo-600 text-white'
+                          : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      {status}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-semibold text-slate-600">
+                  아이디어 제목
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={draftForm.title}
+                  onChange={(e) => setDraftForm({ ...draftForm, title: e.target.value })}
+                  placeholder="예: ESG 공시 의무화에 따른 중소기업 대응 가이드"
+                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm outline-none focus:border-indigo-500"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-semibold text-slate-600">
+                  아이디어 내용
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  value={draftForm.body}
+                  onChange={(e) => setDraftForm({ ...draftForm, body: e.target.value })}
+                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm outline-none focus:border-indigo-500"
+                />
               </div>
             </div>
-          </div>
 
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={handleCancel}
-              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
-            >
-              취소
-            </button>
-            <button
-              type="submit"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
-            >
-              <Check className="h-4 w-4" />
-              <span>{editingId ? '수정 완료' : '등록하기'}</span>
-            </button>
-          </div>
-        </form>
-      )}
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsCreating(false);
+                  setEditingId(null);
+                }}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
+              >
+                취소
+              </button>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+              >
+                <Check className="h-4 w-4" />
+                <span>{editingId ? '수정 완료' : '등록하기'}</span>
+              </button>
+            </div>
+          </form>
+        )}
 
-      {/* 상태 필터 */}
-      <div className="flex flex-wrap items-center gap-2">
-        {['전체', ...IDEA_STATUSES].map((status) => {
-          const active = statusFilter === status;
-          return (
+        {/* 상태 필터 */}
+        <div className="flex flex-wrap items-center gap-2">
+          {['전체', ...IDEA_STATUSES].map((status) => (
             <button
               key={status}
               type="button"
               onClick={() => setStatusFilter(status)}
               className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                active
+                statusFilter === status
                   ? 'bg-slate-900 text-white shadow-sm'
                   : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
               }`}
             >
               {status}
             </button>
-          );
-        })}
-      </div>
-
-      {/* 아이디어 목록 */}
-      {filteredIdeas.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
-          <p className="text-sm font-medium text-slate-600">
-            등록된 아이디어 초고가 없습니다.
-          </p>
-          <p className="mt-1 text-xs text-slate-400">
-            오른쪽 위의 &apos;새 아이디어 작성&apos; 버튼을 눌러 첫 초고를 만들어 보세요.
-          </p>
-        </div>
-      ) : (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {filteredIdeas.map((idea) => (
-            <article
-              key={idea.id}
-              className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
-                      STATUS_STYLE[idea.status] ?? 'bg-slate-100 text-slate-700'
-                    }`}
-                  >
-                    {idea.status}
-                  </span>
-                  <span className="text-xs text-slate-400">{idea.updatedAt}</span>
-                </div>
-
-                <h3 className="mt-3 text-base font-bold leading-snug text-slate-900">
-                  {idea.title}
-                </h3>
-                <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-600">
-                  {idea.body}
-                </p>
-              </div>
-
-              <div className="mt-5 flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
-                <button
-                  type="button"
-                  onClick={() => openEditForm(idea)}
-                  className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-indigo-700"
-                >
-                  <Edit3 className="h-3.5 w-3.5" />
-                  <span>수정</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onDeleteIdea(idea.id)}
-                  className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-50"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  <span>삭제</span>
-                </button>
-              </div>
-            </article>
           ))}
         </div>
-      )}
-    </section>
+
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {filteredIdeas.map((idea) => {
+            const isGenerating = generatingIdeaId === idea.id;
+            return (
+              <article
+                key={idea.id}
+                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                          STATUS_STYLE[idea.status] ?? 'bg-slate-100 text-slate-700'
+                        }`}
+                      >
+                        {idea.status}
+                      </span>
+                      {idea.researcher && (
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
+                          <User className="h-3 w-3" />
+                          {idea.researcher}
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-xs text-slate-400">{idea.updatedAt}</span>
+                  </div>
+
+                  <h3 className="mt-3 text-base font-bold leading-snug text-slate-900">
+                    {idea.title}
+                  </h3>
+                  <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-600">
+                    {idea.body}
+                  </p>
+                </div>
+
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                  <button
+                    type="button"
+                    disabled={isGenerating}
+                    onClick={() => onGenerateMemoFromIdea(idea)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-100 disabled:opacity-50"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-amber-600" />
+                    <span>{isGenerating ? '제안 생성 중...' : '후속연구 메모 생성'}</span>
+                  </button>
+
+                  {isAdmin && (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openEditForm(idea)}
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                        <span>수정</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteIdea(idea.id)}
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>삭제</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 2. 후속 연구 제안 메모 전용 섹션 */}
+      <section className="space-y-5 border-t border-slate-200 pt-8">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="flex items-center gap-2 text-xl font-bold text-slate-900">
+              <FileText className="h-5 w-5 text-amber-600" />
+              <span>후속 연구 제안 메모</span>
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">
+              연구실 아이디어에서 확장된 후속 연구 제안서 초안 메모를 따로 모아 관리합니다.
+            </p>
+          </div>
+
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setShowMemoForm((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 self-start rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900 transition hover:bg-amber-100"
+            >
+              <Plus className="h-4 w-4" />
+              <span>{showMemoForm ? '작성창 닫기' : '제안 메모 직접 작성'}</span>
+            </button>
+          )}
+        </div>
+
+        {isAdmin && showMemoForm && (
+          <form
+            onSubmit={handleSaveManualMemo}
+            className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50/40 p-5"
+          >
+            <h3 className="text-sm font-bold text-slate-800">새 후속 연구 제안 메모</h3>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <input
+                type="text"
+                required
+                value={memoForm.title}
+                onChange={(e) => setMemoForm({ ...memoForm, title: e.target.value })}
+                placeholder="제안 제목 (예: [후속연구 제안] ...)"
+                className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm outline-none focus:border-amber-500"
+              />
+              <select
+                value={memoForm.researcher}
+                onChange={(e) => setMemoForm({ ...memoForm, researcher: e.target.value })}
+                className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm outline-none focus:border-amber-500"
+              >
+                {researchers.map((name) => (
+                  <option key={name} value={name}>
+                    담당: {name}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                value={memoForm.researchQuestion}
+                onChange={(e) => setMemoForm({ ...memoForm, researchQuestion: e.target.value })}
+                placeholder="핵심 연구 질문 (Research Question)"
+                className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm outline-none focus:border-amber-500 sm:col-span-2"
+              />
+              <input
+                type="text"
+                value={memoForm.methodology}
+                onChange={(e) => setMemoForm({ ...memoForm, methodology: e.target.value })}
+                placeholder="권장 방법론 (예: 패널 회귀분석, 현장 인터뷰)"
+                className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm outline-none focus:border-amber-500"
+              />
+              <input
+                type="text"
+                value={memoForm.expectedOutcome}
+                onChange={(e) => setMemoForm({ ...memoForm, expectedOutcome: e.target.value })}
+                placeholder="기대 성과 (예: 학술지 투고, 정책 제언)"
+                className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm outline-none focus:border-amber-500"
+              />
+              <textarea
+                rows={3}
+                required
+                value={memoForm.memoBody}
+                onChange={(e) => setMemoForm({ ...memoForm, memoBody: e.target.value })}
+                placeholder="구체적인 제안 메모 내용을 입력하세요."
+                className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm outline-none focus:border-amber-500 sm:col-span-2"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="submit"
+                className="rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700"
+              >
+                메모 저장
+              </button>
+            </div>
+          </form>
+        )}
+
+        {memos.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
+            아직 생성된 후속 연구 제안 메모가 없습니다. 위 아이디어 카드에서{' '}
+            <strong>&apos;후속연구 메모 생성&apos;</strong> 버튼을 눌러 보세요!
+          </div>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2">
+            {memos.map((memo) => (
+              <article
+                key={memo.id}
+                className="rounded-2xl border border-amber-200 bg-amber-50/40 p-5 shadow-sm"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <span className="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                      연결 아이디어: {memo.sourceIdeaTitle}
+                    </span>
+                    <h3 className="mt-2 text-base font-bold text-slate-900">{memo.title}</h3>
+                  </div>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => onDeleteMemo(memo.id)}
+                      title="메모 삭제"
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="mt-3 space-y-2 rounded-xl bg-white p-3.5 text-xs text-slate-700">
+                  {memo.researchQuestion && (
+                    <p>
+                      <strong className="text-slate-900">연구 질문:</strong> {memo.researchQuestion}
+                    </p>
+                  )}
+                  {memo.methodology && (
+                    <p>
+                      <strong className="text-slate-900">방법론:</strong> {memo.methodology}
+                    </p>
+                  )}
+                  {memo.expectedOutcome && (
+                    <p>
+                      <strong className="text-slate-900">기대 성과:</strong> {memo.expectedOutcome}
+                    </p>
+                  )}
+                  <p className="border-t border-slate-100 pt-2 leading-relaxed text-slate-600">
+                    {memo.memoBody}
+                  </p>
+                </div>
+
+                <div className="mt-3 flex items-center justify-between text-xs text-slate-500">
+                  <span>제안 담당: {memo.researcher}</span>
+                  <span>{memo.createdAt}</span>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
   );
 }
