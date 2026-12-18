@@ -19,7 +19,7 @@ const STORAGE_KEYS = {
   meetings: 'ra_v2_meetings',
   content_ideas: 'ra_v2_content_ideas',
   proposal_memos: 'ra_v2_proposal_memos',
-  gemini_api_key: 'ra_v2_gemini_api_key',
+  gemini_api_key: 'gemini_api_key',
 };
 
 export function loadLocal(key, fallback) {
@@ -50,7 +50,12 @@ export function loadGeminiKey() {
 
 export function saveGeminiKey(apiKey) {
   try {
-    localStorage.setItem(STORAGE_KEYS.gemini_api_key, apiKey.trim());
+    const trimmed = apiKey.trim();
+    if (!trimmed) {
+      localStorage.removeItem(STORAGE_KEYS.gemini_api_key);
+    } else {
+      localStorage.setItem(STORAGE_KEYS.gemini_api_key, trimmed);
+    }
   } catch {
     // 무시
   }

@@ -337,6 +337,9 @@ export default function App() {
             ideas={ideas}
             memos={memos}
             researchers={researchers}
+            researchItems={researchItems}
+            geminiKey={geminiKey}
+            onOpenSettings={() => setSettingsOpen(true)}
             onAddIdea={handleAddIdea}
             onUpdateIdea={handleUpdateIdea}
             onDeleteIdea={handleDeleteIdea}

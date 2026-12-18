@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Database, KeyRound, Sparkles, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Database, KeyRound, Sparkles, Trash2, X } from 'lucide-react';
 import { ADMIN_EMAIL } from '../firebase.js';
 
 /**
@@ -18,12 +18,21 @@ export default function SettingsModal({
 }) {
   const [keyInput, setKeyInput] = useState(geminiKey);
 
+  useEffect(() => {
+    setKeyInput(geminiKey);
+  }, [geminiKey, isOpen]);
+
   if (!isOpen) return null;
 
   function handleSubmit(e) {
     e.preventDefault();
     onSaveGeminiKey(keyInput);
     onClose();
+  }
+
+  function handleDeleteKey() {
+    setKeyInput('');
+    onSaveGeminiKey('');
   }
 
   return (
@@ -107,20 +116,34 @@ export default function SettingsModal({
             </div>
           )}
 
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
-            >
-              닫기
-            </button>
-            <button
-              type="submit"
-              className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
-            >
-              설정 저장
-            </button>
+          <div className="flex items-center justify-between gap-2 pt-2">
+            {geminiKey ? (
+              <button
+                type="button"
+                onClick={handleDeleteKey}
+                className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>저장된 키 삭제</span>
+              </button>
+            ) : (
+              <span />
+            )}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
+              >
+                닫기
+              </button>
+              <button
+                type="submit"
+                className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+              >
+                설정 저장
+              </button>
+            </div>
           </div>
         </form>
       </div>

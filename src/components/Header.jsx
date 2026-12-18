@@ -71,15 +71,17 @@ export default function Header({
         </nav>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
-            title="Gemini AI 키 및 DB 연동 설정"
-          >
-            <Settings className="h-3.5 w-3.5" />
-            <span>{hasGeminiKey ? 'AI: Gemini 연결' : 'AI & DB 설정'}</span>
-          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+              title="관리자 전용 Gemini API 키 및 DB 연동 설정"
+            >
+              <Settings className="h-3.5 w-3.5" />
+              <span>{hasGeminiKey ? 'API 키 설정됨' : 'Gemini API 키 설정'}</span>
+            </button>
+          )}
 
           {isFirebaseConfigured ? (
             userEmail ? (

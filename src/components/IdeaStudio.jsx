@@ -4,13 +4,16 @@ import {
   Edit3,
   FileText,
   Image as ImageIcon,
+  KeyRound,
   Plus,
   Sparkles,
   Trash2,
   User,
+  Wand2,
   X,
 } from 'lucide-react';
 import { IDEA_STATUSES } from '../data/sampleData.js';
+import { DRAFT_TONES, generateResearchDraft } from '../services/gemini.js';
 
 const STATUS_STYLE = {
   초고: 'bg-amber-50 text-amber-700 border-amber-200',
@@ -27,6 +30,9 @@ export default function IdeaStudio({
   ideas,
   memos,
   researchers,
+  researchItems = [],
+  geminiKey = '',
+  onOpenSettings,
   onAddIdea,
   onUpdateIdea,
   onDeleteIdea,
@@ -56,6 +62,65 @@ export default function IdeaStudio({
     expectedOutcome: '',
     memoBody: '',
   });
+
+  // 관리자 전용 gemini-3.5-flash-lite AI 초고 생성 상태
+  const [showAiGenerator, setShowAiGenerator] = useState(false);
+  const [aiSourceId, setAiSourceId] = useState('');
+  const [aiTopic, setAiTopic] = useState('');
+  const [aiTone, setAiTone] = useState('abstract');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState('');
+  const [aiDraft, setAiDraft] = useState(null);
+  const [aiSavedNotice, setAiSavedNotice] = useState(false);
+
+  async function handleGenerateAiDraft(e) {
+    e.preventDefault();
+    const selectedSource = researchItems.find((r) => r.id === aiSourceId);
+    const topicText = aiTopic.trim() || selectedSource?.title || '';
+    if (!topicText) {
+      setAiError('연구 주제를 입력하거나 참고할 연구 자료를 선택해 주세요.');
+      return;
+    }
+
+    const sourceSummary = selectedSource
+      ? `제목: ${selectedSource.title}\n태그: ${(selectedSource.tags || []).join(', ')}\n요약: ${selectedSource.summary}`
+      : '';
+
+    setAiLoading(true);
+    setAiError('');
+    setAiSavedNotice(false);
+
+    try {
+      const generated = await generateResearchDraft({
+        apiKey: geminiKey,
+        topic: topicText,
+        sourceSummary,
+        tone: aiTone,
+      });
+      setAiDraft({
+        title: generated.title,
+        body: generated.body,
+        researcher: selectedSource?.researcher || researchers[0] || '김민수',
+      });
+    } catch (err) {
+      setAiError(err.message);
+    } finally {
+      setAiLoading(false);
+    }
+  }
+
+  function handleSaveAiDraft() {
+    if (!aiDraft?.title.trim() || !aiDraft?.body.trim()) return;
+    onAddIdea({
+      title: aiDraft.title.trim(),
+      body: aiDraft.body.trim(),
+      status: '초고',
+      researcher: aiDraft.researcher,
+    });
+    setAiSavedNotice(true);
+    setAiDraft(null);
+    setAiTopic('');
+  }
 
   const filteredIdeas = useMemo(() => {
     if (statusFilter === '전체') return ideas;
@@ -142,16 +207,171 @@ export default function IdeaStudio({
           </div>
 
           {isAdmin && (
-            <button
-              type="button"
-              onClick={openCreateForm}
-              className="inline-flex items-center gap-1.5 self-start rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
-            >
-              <Plus className="h-4 w-4" />
-              <span>새 아이디어 작성</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2 self-start">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAiGenerator((prev) => !prev);
+                  setAiSavedNotice(false);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-violet-200 bg-violet-50 px-4 py-2.5 text-sm font-semibold text-violet-800 shadow-sm transition hover:bg-violet-100"
+              >
+                <Wand2 className="h-4 w-4" />
+                <span>{showAiGenerator ? 'AI 생성기 닫기' : 'AI 초고 생성 (3.5 Flash Lite)'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={openCreateForm}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
+              >
+                <Plus className="h-4 w-4" />
+                <span>새 아이디어 작성</span>
+              </button>
+            </div>
           )}
         </div>
+
+        {/* 관리자 전용 gemini-3.5-flash-lite AI 초고 생성 패널 */}
+        {isAdmin && showAiGenerator && (
+          <div className="space-y-4 rounded-2xl border border-violet-200 bg-violet-50/40 p-5 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="flex items-center gap-1.5 text-sm font-bold text-violet-950">
+                  <Sparkles className="h-4 w-4 text-violet-600" />
+                  AI 연구 아이디어·초고 생성기 (gemini-3.5-flash-lite)
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-600">
+                  연구 주제를 입력하거나 기존 연구 자료를 고르면 제목과 3문단 요약을 자동으로 작성해 드립니다.
+                </p>
+              </div>
+              {!geminiKey?.trim() && (
+                <button
+                  type="button"
+                  onClick={onOpenSettings}
+                  className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700"
+                >
+                  <KeyRound className="h-3.5 w-3.5" />
+                  <span>API 키 먼저 입력하기</span>
+                </button>
+              )}
+            </div>
+
+            <form onSubmit={handleGenerateAiDraft} className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  참고 연구 자료 (선택)
+                </label>
+                <select
+                  value={aiSourceId}
+                  onChange={(e) => setAiSourceId(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-violet-500"
+                >
+                  <option value="">직접 주제만 입력</option>
+                  {researchItems.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      [{item.researcher}] {item.title.slice(0, 32)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  글쓰기 톤
+                </label>
+                <select
+                  value={aiTone}
+                  onChange={(e) => setAiTone(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-violet-500"
+                >
+                  {DRAFT_TONES.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  연구 주제 / 키워드
+                </label>
+                <input
+                  type="text"
+                  value={aiTopic}
+                  onChange={(e) => setAiTopic(e.target.value)}
+                  placeholder="예: 중소 제조업 공급망 탄소감축 전략"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-violet-500"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 sm:col-span-3">
+                <button
+                  type="submit"
+                  disabled={aiLoading}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-violet-700 disabled:opacity-50"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>{aiLoading ? 'AI 초고 작성 중...' : 'AI 초고 생성'}</span>
+                </button>
+              </div>
+            </form>
+
+            {aiError && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+                {aiError}
+              </div>
+            )}
+
+            {aiSavedNotice && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-700">
+                초고가 저장되었습니다! 아래 목록에서 바로 확인할 수 있습니다.
+              </div>
+            )}
+
+            {aiDraft && (
+              <div className="space-y-3 rounded-xl border border-violet-200 bg-white p-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-violet-900">
+                    생성된 초고 검토 및 수정
+                  </span>
+                  <span className="text-xs text-slate-400">
+                    담당: {aiDraft.researcher}
+                  </span>
+                </div>
+                <input
+                  type="text"
+                  value={aiDraft.title}
+                  onChange={(e) => setAiDraft({ ...aiDraft, title: e.target.value })}
+                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm font-semibold outline-none focus:border-violet-500"
+                />
+                <textarea
+                  rows={5}
+                  value={aiDraft.body}
+                  onChange={(e) => setAiDraft({ ...aiDraft, body: e.target.value })}
+                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs leading-relaxed outline-none focus:border-violet-500"
+                />
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAiDraft(null)}
+                    className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                  >
+                    버리기
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveAiDraft}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700"
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                    <span>Firestore에 초고 저장</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {isAdmin && (isCreating || editingId) && (
           <form
@@ -324,28 +544,28 @@ export default function IdeaStudio({
                   )}
                 </div>
 
-                <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      disabled={isGenerating}
-                      onClick={() => onGenerateMemoFromIdea(idea)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-100 disabled:opacity-50"
-                    >
-                      <Sparkles className="h-3.5 w-3.5 text-amber-600" />
-                      <span>{isGenerating ? '제안 생성 중...' : '후속연구 메모'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onOpenImageStudio({ ...idea, _kind: 'idea' })}
-                      className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
-                    >
-                      <ImageIcon className="h-3.5 w-3.5" />
-                      <span>이미지</span>
-                    </button>
-                  </div>
+                {isAdmin && (
+                  <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={isGenerating}
+                        onClick={() => onGenerateMemoFromIdea(idea)}
+                        className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-100 disabled:opacity-50"
+                      >
+                        <Sparkles className="h-3.5 w-3.5 text-amber-600" />
+                        <span>{isGenerating ? '제안 생성 중...' : '후속연구 메모'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onOpenImageStudio({ ...idea, _kind: 'idea' })}
+                        className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
+                      >
+                        <ImageIcon className="h-3.5 w-3.5" />
+                        <span>이미지</span>
+                      </button>
+                    </div>
 
-                  {isAdmin && (
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
@@ -364,8 +584,8 @@ export default function IdeaStudio({
                         <span>삭제</span>
                       </button>
                     </div>
-                  )}
-                </div>
+                  </div>
+                )}
               </article>
             );
           })}
